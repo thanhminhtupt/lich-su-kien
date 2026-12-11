@@ -280,7 +280,19 @@ fieldset.seg label:last-of-type{border-radius:0 11px 11px 0;padding-right:2px}
 .fsec-h{color:var(--mute);font-weight:600;font-size:.92rem}
 #evSpots,#spots{display:grid;gap:10px}
 .spot{display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--fill2)}
-.spot-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.spot-h{display:flex;align-items:center;gap:8px}
+.spot-h b{flex:1;min-width:0}
+.sdrag{display:inline-flex;align-items:center;justify-content:center;width:30px;height:32px;margin:-4px 0 -4px -4px;border-radius:9px;color:var(--mute);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;flex:none}
+.sdrag:hover{background:var(--fill);color:var(--blue)}
+.smv{display:inline-flex;gap:4px;flex:none}
+.smv .pill{min-width:34px;padding-left:0;padding-right:0;color:var(--blue);font-size:.8rem}
+.smv .pill:disabled{opacity:.3;pointer-events:none}
+.one .sdrag,.one .smv{display:none}
+.spot.drag{position:relative;z-index:2;outline:2px solid var(--blue);box-shadow:0 10px 30px rgba(0,0,0,.18);transform:scale(1.015)}
+.spot.drag .sdrag{cursor:grabbing;color:var(--blue)}
+.sorting{-webkit-user-select:none;user-select:none}
+.spot.moved{animation:spotMoved .7s ease}
+@keyframes spotMoved{0%{box-shadow:0 0 0 3px var(--blue)}100%{box-shadow:0 0 0 0 transparent}}
 .mecard{display:flex;align-items:center;gap:14px}
 .role{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:999px;background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue);font-weight:600;font-size:.85rem}
 .role.adm{background:color-mix(in srgb,var(--orange) 16%,transparent);color:color-mix(in srgb,var(--orange) 85%,var(--text))}

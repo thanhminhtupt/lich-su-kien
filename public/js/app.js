@@ -74,7 +74,8 @@ async function api(path,body,auth=true){let r;const h={"Content-Type":"applicati
   if(!r.ok){const e=new Error(j.error||"Lỗi máy chủ ("+r.status+").");e.status=r.status;e.code=j.code;throw e}
   if(auth&&token)touch();return j}
 function apply(d){if(d.events)events=d.events.map(norm);if(d.places)places=d.places;if(d.suggestions)suggestions=d.suggestions;if(d.nt)notifs=d.nt;
-  derive();cache();const k=JSON.stringify([events,places,suggestions,notifs]);if(k!==lastData){lastData=k;renderAll()}}
+  derive();cache();const k=JSON.stringify([events,places,suggestions,notifs]);if(k!==lastData){lastData=k;renderAll()}
+  if(wantEv&&events.some(x=>x.id===wantEv)){const id=wantEv;wantEv="";showEvent(id)}}
 const setSync=s=>{$("#sync").textContent=s};
 const hhmm=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
 async function sync(){
@@ -271,13 +272,37 @@ const radio=n=>document.querySelector(`input[name=${n}]:checked`).value;
 const setRadio=(n,v)=>{document.querySelector(`input[name=${n}][value="${v}"]`).checked=true};
 const isoD=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const parseD=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?new Date(+m[1],m[2]-1,+m[3]):null};
-function numberEvSpots(){$$("#evSpots .spot").forEach((d,i)=>d.querySelector(".spot-h b").textContent="Địa điểm "+(i+1))}
+/* v2.3.8: đổi thứ tự các vị trí/địa điểm trong form — kéo ⠿ (chuột hoặc ngón tay) hoặc bấm ▲ ▼ */
+const SORT_H=`<span class="sdrag" title="Giữ và kéo để đổi thứ tự" aria-hidden="true"><svg width="14" height="18" viewBox="0 0 14 18"><g fill="currentColor"><circle cx="4" cy="3" r="1.6"/><circle cx="10" cy="3" r="1.6"/><circle cx="4" cy="9" r="1.6"/><circle cx="10" cy="9" r="1.6"/><circle cx="4" cy="15" r="1.6"/><circle cx="10" cy="15" r="1.6"/></g></svg></span>`;
+const SORT_B=`<span class="smv"><button type="button" class="pill sm" data-up aria-label="Đưa lên trên">▲</button><button type="button" class="pill sm" data-dn aria-label="Đưa xuống dưới">▼</button></span>`;
+function sortBtns(box){const a=[...box.children].filter(x=>x.classList.contains("spot")),one=a.length<2;box.classList.toggle("one",one);
+  a.forEach((d,i)=>{const u=d.querySelector("[data-up]"),n=d.querySelector("[data-dn]");if(u){u.disabled=i===0;n.disabled=i===a.length-1}})}
+function scrollBox(el){for(let p=el.parentElement;p;p=p.parentElement){const c=getComputedStyle(p).overflowY;if((c==="auto"||c==="scroll")&&p.scrollHeight>p.clientHeight)return p}return document.scrollingElement}
+function flashSpot(d){d.classList.remove("moved");void d.offsetWidth;d.classList.add("moved")}
+function sortable(d,renum){const box=()=>d.parentNode,h=d.querySelector(".spot-h");
+  h.insertAdjacentHTML("afterbegin",SORT_H);h.querySelector("[data-sx]").insertAdjacentHTML("beforebegin",SORT_B);
+  const mv=up=>{const b=box(),t=up?d.previousElementSibling:d.nextElementSibling;if(!t||!t.classList.contains("spot"))return;
+    up?b.insertBefore(d,t):b.insertBefore(t,d);renum();flashSpot(d);d.scrollIntoView({block:"nearest",behavior:"smooth"})};
+  h.querySelector("[data-up]").onclick=()=>mv(true);h.querySelector("[data-dn]").onclick=()=>mv(false);
+  const g=h.querySelector(".sdrag");
+  g.onpointerdown=e=>{if(e.button>0)return;e.preventDefault();if(document.activeElement&&d.contains(document.activeElement))document.activeElement.blur();const b=box(),sc=scrollBox(b),doc=sc===document.scrollingElement;let y=e.clientY,y0=y,go=false,raf=0;
+    d.classList.add("drag");b.classList.add("sorting");
+    const place=()=>{const sib=[...b.children].filter(x=>x!==d&&x.classList.contains("spot"));
+      const nx=sib.find(x=>{const r=x.getBoundingClientRect();return y<r.top+r.height/2});
+      const st=sc.scrollTop;if(nx){if(d.nextElementSibling!==nx)b.insertBefore(d,nx)}else{const l=sib[sib.length-1];if(l&&l.nextElementSibling!==d)l.after(d)}if(sc.scrollTop!==st)sc.scrollTop=st};
+    const tick=()=>{const r=doc?{top:0,bottom:innerHeight}:sc.getBoundingClientRect();
+      if(!go&&Math.abs(y-y0)>8)go=true;if(!go){raf=requestAnimationFrame(tick);return}if(y<r.top+50)sc.scrollTop-=10;else if(y>r.bottom-50)sc.scrollTop+=10;place();raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);
+    const mvH=ev=>{if(ev.pointerId===e.pointerId){y=ev.clientY;ev.preventDefault()}},
+      end=ev=>{if(ev.pointerId!==e.pointerId)return;cancelAnimationFrame(raf);removeEventListener("pointermove",mvH);removeEventListener("pointerup",end);removeEventListener("pointercancel",end);
+        d.classList.remove("drag");b.classList.remove("sorting");renum();flashSpot(d)};
+    addEventListener("pointermove",mvH,{passive:false});addEventListener("pointerup",end);addEventListener("pointercancel",end)}}
+function numberEvSpots(){$$("#evSpots .spot").forEach((d,i)=>d.querySelector(".spot-h b").textContent="Địa điểm "+(i+1));sortBtns($("#evSpots"))}
 function addEvSpot(s){s=s||{};const d=document.createElement("div");d.className="spot";
   d.innerHTML=`<div class="spot-h"><b></b><button type="button" class="pill sm danger" data-sx>Xoá</button></div>
 <label>Tên địa điểm<input class="en" maxlength="80" placeholder="Ví dụ: Trung tâm Văn Hóa A"></label>
 <label>Link Google (bản đồ)<input class="eu" inputmode="url" maxlength="500" placeholder="https://maps.app.goo.gl/…"></label>`;
   d.querySelector(".en").value=s.n||"";d.querySelector(".eu").value=s.u||"";spotCt(d,s);
-  d.querySelector("[data-sx]").onclick=()=>{d.remove();numberEvSpots()};$("#evSpots").append(d);numberEvSpots();return d}
+  d.querySelector("[data-sx]").onclick=()=>{d.remove();numberEvSpots()};sortable(d,numberEvSpots);$("#evSpots").append(d);numberEvSpots();return d}
 function readEvSpots(){const out=[];
   for(const d of $$("#evSpots .spot")){const n=d.querySelector(".en").value.trim();let u=d.querySelector(".eu").value.trim();
     const k=readCt(d);if(!n&&!u&&!k.ph)continue;if(u&&!/^https?:\/\//i.test(u))u="https://"+u;
@@ -407,7 +432,14 @@ function bindActs(box){
     try{apply(await api("store",{op:"keep",kind:k,id,reason:why}));toast("Đã giữ lại. Người yêu cầu đã được thông báo.")}catch(e){alert(e.message)}})}
 $("#revBack").onclick=()=>{location.hash=""};
 
+/* Liên kết mở thẳng một việc (dùng cho app Lịch Việt trên máy tính): #them-su-kien, #them-dia-diem, #su-kien=<id> */
+let wantEv="";
 function route(){const h=location.hash;
+  if(h==="#them-su-kien"||h==="#them-dia-diem"||h.startsWith("#su-kien=")){history.replaceState(null,"",location.pathname);
+    if(h==="#them-su-kien")openAdd();
+    else if(h==="#them-dia-diem")$("#pAdd").click();
+    else{const id=decodeURIComponent(h.slice(9));if(events.some(x=>x.id===id))showEvent(id);else wantEv=id}
+    return route()}
   if(h.startsWith("#dat-lai-mat-khau=")){resetTok=decodeURIComponent(h.slice(18));history.replaceState(null,"",location.pathname);openAcc("reset");return route()}
   const all=h==="#tat-ca",rev=h==="#duyet";
   if(rev&&!me){history.replaceState(null,"",location.pathname);requireLogin(()=>{location.hash="#duyet"});}
@@ -553,14 +585,14 @@ function renderSubs(sel){const i=+$("#plProv").value,box=$("#plSubs"),subs=i?PRO
   if(!subs){box.innerHTML="";box.hidden=true;return}box.hidden=false;
   box.innerHTML=`<div class="fsec-h">Khu vực (tỉnh cũ):</div>`+subs.map(n=>`<label class="subc2"><input type="radio" name="plSub" value="${esc(n)}"${n===sel?" checked":""}><span>${esc(n)}</span></label>`).join("")}
 $("#plProv").onchange=()=>renderSubs("");
-function numberSpots(){$$("#spots .spot").forEach((d,i)=>d.querySelector(".spot-h b").textContent="Vị trí "+(i+1))}
+function numberSpots(){$$("#spots .spot").forEach((d,i)=>d.querySelector(".spot-h b").textContent="Vị trí "+(i+1));sortBtns($("#spots"))}
 function addSpot(s){s=s||{};const d=document.createElement("div");d.className="spot";
   d.innerHTML=`<div class="spot-h"><b></b><button type="button" class="pill sm danger" data-sx>Xoá vị trí</button></div>
 <label>Tên vị trí<input class="sn" maxlength="80" placeholder="Ví dụ: Quảng Trường"></label>
 <label>Link vị trí<input class="su" inputmode="url" maxlength="500" placeholder="https://maps.app.goo.gl/…"></label>
 <label>Ghi chú vị trí (tuỳ chọn)<input class="sc" maxlength="300" placeholder="Ví dụ: nơi này cần đi buổi tối"></label>`;
   d.querySelector(".sn").value=s.n||"";d.querySelector(".su").value=s.u||"";d.querySelector(".sc").value=s.c||"";spotCt(d,s);
-  d.querySelector("[data-sx]").onclick=()=>{d.remove();numberSpots()};$("#spots").append(d);numberSpots();return d}
+  d.querySelector("[data-sx]").onclick=()=>{d.remove();numberSpots()};sortable(d,numberSpots);$("#spots").append(d);numberSpots();return d}
 function readSpots(){const out=[];
   for(const d of $$("#spots .spot")){let n=d.querySelector(".sn").value.trim(),u=d.querySelector(".su").value.trim(),c=d.querySelector(".sc").value.trim();
     const k=readCt(d);if(!n&&!u&&!c&&!k.ph)continue;if(u&&!/^https?:\/\//i.test(u))u="https://"+u;
@@ -602,8 +634,8 @@ function addSgSpot(){const d=document.createElement("div");d.className="spot";
 <label>Tên vị trí<input class="sn" maxlength="80" placeholder="Ví dụ: Bãi Sau"></label>
 <label>Link Google Maps<input class="su" inputmode="url" maxlength="500" placeholder="https://maps.app.goo.gl/…"></label>
 <label>Nội dung góp ý (ghi chú vị trí)<textarea class="sc" rows="2" maxlength="300" placeholder="Ví dụ: Nên đi buổi chiều, có bãi giữ xe miễn phí…"></textarea></label>`;
-  spotCt(d);d.querySelector("[data-sx]").onclick=()=>{d.parentNode.removeChild(d);numSg()};$("#sgSpots").append(d);numSg();return d}
-function numSg(){$$("#sgSpots .spot").forEach((d,i)=>d.querySelector(".spot-h b").textContent="Vị trí góp ý "+(i+1))}
+  spotCt(d);d.querySelector("[data-sx]").onclick=()=>{d.parentNode.removeChild(d);numSg()};sortable(d,numSg);$("#sgSpots").append(d);numSg();return d}
+function numSg(){$$("#sgSpots .spot").forEach((d,i)=>d.querySelector(".spot-h b").textContent="Vị trí góp ý "+(i+1));sortBtns($("#sgSpots"))}
 $("#sgSpotAdd").onclick=()=>addSgSpot().querySelector(".sn").focus();
 function openSuggest(id){requireLogin(()=>{const p=places.find(x=>x.id===id);if(!p)return;sgPlace=id;$("#sgP").textContent=p.name;$("#sgPrev").innerHTML=placeBody(p);$("#sgF").reset();$("#sgSpots").innerHTML="";addSgSpot();$("#sgE").textContent="";sg.showModal();$("#sgSpots .sn").focus()},"Hãy đăng nhập để gửi góp ý cho địa điểm.")}
 $("#sgF").onsubmit=async ev=>{ev.preventDefault();const text=$("#sgT").value.trim(),spots=[];

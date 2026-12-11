@@ -1,8 +1,11 @@
-# Lịch Sự Kiện – by Đức Anh Hoàng (bản 2.3)
+# Lịch Sự Kiện – by Đức Anh Hoàng (bản 2.3.8)
 
 **Hướng dẫn đưa lên Vercel từng bước: xem `HUONG-DAN-VERCEL.md`.**
 
 Web app quản lý sự kiện theo **ngày âm hoặc dương**, ghi chú địa điểm, tài khoản thành viên, duyệt bài và **thông báo đẩy** có **số trên icon app**. Giao diện phẳng kiểu iOS, tự đổi sáng/tối, cài như ứng dụng (PWA).
+
+## Có gì mới trong bản 2.3.8
+- Đổi thứ tự vị trí / địa điểm cho đúng lịch trình: trong form Thêm / Sửa địa điểm, Sự kiện và Góp ý, giữ nút ⠿ rồi kéo lên / xuống (chuột hoặc ngón tay), hoặc bấm ▲ ▼. Bấm Lưu là thứ tự mới được giữ lại.
 
 ## Có gì mới trong bản 2.3
 - Địa điểm sắp xếp theo **34 tỉnh, thành mới** (đúng thứ tự 1 → 34), tỉnh không có địa điểm thì ẩn; thanh chọn nhanh tỉnh ở trên danh sách.

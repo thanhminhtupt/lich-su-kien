@@ -303,11 +303,13 @@ function addEvSpot(s){s=s||{};const d=document.createElement("div");d.className=
 <label>Link Google (bản đồ)<input class="eu" inputmode="url" maxlength="500" placeholder="https://maps.app.goo.gl/…"></label>`;
   d.querySelector(".en").value=s.n||"";d.querySelector(".eu").value=s.u||"";spotCt(d,s);
   d.querySelector("[data-sx]").onclick=()=>{d.remove();numberEvSpots()};sortable(d,numberEvSpots);$("#evSpots").append(d);numberEvSpots();return d}
+const MAX_SPOTS=100; /* v2.3.9: khớp giới hạn máy chủ */
 function readEvSpots(){const out=[];
   for(const d of $$("#evSpots .spot")){const n=d.querySelector(".en").value.trim();let u=d.querySelector(".eu").value.trim();
     const k=readCt(d);if(!n&&!u&&!k.ph)continue;if(u&&!/^https?:\/\//i.test(u))u="https://"+u;
     if(u&&!/^https?:\/\/[^\s]+\.[^\s]+$/i.test(u))throw new Error("Link Google không hợp lệ: "+u);
     out.push({n,u,...k})}
+  if(out.length>MAX_SPOTS)throw new Error(`Mỗi sự kiện lưu được tối đa ${MAX_SPOTS} địa điểm (đang có ${out.length}).`);
   return out}
 $("#evSpotAdd").onclick=()=>addEvSpot().querySelector(".en").focus();
 /* Đọc form → sự kiện. Trả về {err} nếu ngày chưa hợp lệ */
@@ -598,6 +600,7 @@ function readSpots(){const out=[];
     const k=readCt(d);if(!n&&!u&&!c&&!k.ph)continue;if(u&&!/^https?:\/\//i.test(u))u="https://"+u;
     if(u&&!/^https?:\/\/[^\s]+\.[^\s]+$/i.test(u))throw new Error("Link vị trí không hợp lệ: "+u);
     out.push({n,u,c,...k})}
+  if(out.length>MAX_SPOTS)throw new Error(`Mỗi địa điểm lưu được tối đa ${MAX_SPOTS} vị trí (đang có ${out.length}).`);
   return out}
 $("#spotAdd").onclick=()=>addSpot().querySelector(".sn").focus();
 function plDupCheck(){const dup=dupHint($("#plN").value,editingP,places,$("#plDup"),"địa điểm");$("#plSave").disabled=!!dup}

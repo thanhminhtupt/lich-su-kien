@@ -4,7 +4,9 @@ const L=require("./_lib.js");
 const{expired}=require("./_events.js");
 const{str,int,nameKey,fail}=L;
 
-function cleanSpots(a,withNote){return(Array.isArray(a)?a:[]).slice(0,20).map(x=>{if(!x||typeof x!=="object")return null;
+/* v2.3.9: tối đa 100 vị trí cho mỗi địa điểm / sự kiện (trước đây 20 và cắt bớt không báo → vị trí thứ 21 trở đi bị mất) */
+const MAX_SPOTS=100,MAX_SG_SPOTS=30;
+function cleanSpots(a,withNote,max=MAX_SPOTS){a=Array.isArray(a)?a:[];if(a.length>max)fail(400,`Mỗi mục chỉ lưu được tối đa ${max} vị trí (đang có ${a.length}). Hãy bớt vị trí hoặc tách thành địa điểm khác.`);return a.map(x=>{if(!x||typeof x!=="object")return null;
   const n=str(x.n,80),c=withNote?str(x.c,300):"";let u=str(x.u,500);if(u&&!/^https?:\/\/[^\s]+$/i.test(u))u="";
   const k=cleanContact(x),o=withNote?{n,u,c}:{n,u};if(k.cn)o.cn=k.cn;if(k.ph)o.ph=k.ph;
   return n||u||c||k.ph?o:null}).filter(Boolean)}
@@ -97,7 +99,7 @@ module.exports=L.handle(async(req,res)=>{
       if(x.by&&x.by!==u.uid)await L.notify([x.by],b.op==="approve"?`${KIND[k][0].toUpperCase()+KIND[k].slice(1)} "${x.name}" của bạn đã được duyệt và hiển thị trên app.`:`${KIND[k][0].toUpperCase()+KIND[k].slice(1)} "${x.name}" của bạn chưa được duyệt${why?": "+why:"."}`,"",d);
       return res.status(200).json({...view(d,u),ok:true})}
     case"suggest":{const p=d.places.find(x=>x.id===String(b.placeId)&&x.status!=="pending");if(!p)fail(404,"Không tìm thấy địa điểm.");if(!admin&&p.by===u.uid)fail(400,"Đây là địa điểm bạn tạo, bạn có thể bấm Sửa trực tiếp.");
-      const text=str(b.text,1000),spots=cleanSpots(b.spots,true).slice(0,10);if(!text&&!spots.length)fail(400,"Hãy nhập nội dung góp ý.");
+      const text=str(b.text,1000),spots=cleanSpots(b.spots,true,MAX_SG_SPOTS);if(!text&&!spots.length)fail(400,"Hãy nhập nội dung góp ý.");
       if(d.suggestions.filter(s=>s.by===u.uid).length>=30)fail(400,"Bạn đang có quá nhiều góp ý chờ xem.");
       d.suggestions.push({id:L.rid("g"),placeId:p.id,text,spots,by:u.uid,byName:u.name,at:Date.now()});
       await L.saveData(d);

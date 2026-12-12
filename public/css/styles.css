@@ -1,7 +1,7 @@
 /* Lịch Sự Kiện – giao diện phẳng kiểu iOS (màu hệ thống, thẻ bo góc, không viền/bóng nặng, chế độ tối tự động).
    Phông chữ: đặt file SVN-Avo vào /assets/fonts/ (xem README). Chưa có thì dùng phông hệ thống (SF Pro trên iPhone). */
 @font-face{font-family:"SVN-Avo";font-weight:400;font-display:swap;src:local("SVN-Avo"),local("SVN-Avo Regular"),url("/assets/fonts/SVN-Avo.woff2") format("woff2"),url("/assets/fonts/SVN-Avo.ttf") format("truetype")}
-@font-face{font-family:"SVN-Avo";font-weight:700;font-display:swap;src:local("SVN-Avo Bold"),local("SVN-Avo-Bold"),url("/assets/fonts/SVN-Avo-Bold.woff2") format("woff2"),url("/assets/fonts/SVN-Avo-Bold.ttf") format("truetype")}
+/* Chỉ có bản thường: chữ đậm do trình duyệt tự làm đậm (thêm SVN-Avo-Bold.woff2 rồi khai báo lại nếu có) */
 :root{
   color-scheme:light dark;
   --font:"SVN-Avo",-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
@@ -589,3 +589,26 @@ fieldset.seg.c-blue legend{color:#007aff}fieldset.seg.c-green legend{color:#078f
 @media(max-width:420px){.sct .ctf{grid-template-columns:1fr}}
 .sct2{display:block;margin-top:6px}
 .evs .sct2{margin:4px 0 2px}
+
+/* ===== Bản 2.3.9: cuộn mượt ===== */
+/* Thẻ kính: bỏ backdrop-filter (nền phía sau đã mờ sẵn và đứng yên) → cuộn nhẹ gấp đôi, nhìn gần như y hệt */
+.card,.wlink,.visits{-webkit-backdrop-filter:none;backdrop-filter:none}
+:root{--glasscard:rgba(255,255,255,.74)}
+@media(prefers-color-scheme:dark){:root{--glasscard:rgba(28,28,30,.72)}}
+/* Mở hộp thoại thì trang phía sau không bị cuộn theo; cuộn trong hộp thoại không lan ra ngoài */
+html:has(dialog[open]){overflow:hidden}
+dialog{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* Danh sách địa điểm: trên điện thoại cuộn cùng trang (tránh cuộn lồng nhau bị kẹt); máy tính giữ khung cuộn riêng */
+.plist{scrollbar-gutter:stable;scrollbar-width:thin}
+@media(max-width:860px){.plist{max-height:none;overflow-y:visible}}
+.sgplace{overscroll-behavior:contain}
+/* Thanh tỉnh (tab ngang): bám chip khi vuốt, không kéo cả trang sang ngang */
+.provbar{overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 12px}
+.provbar>*{scroll-snap-align:start;flex:none}
+/* Thanh cuộn mảnh, dễ nhìn trên máy tính */
+@media(hover:hover){
+  .plist::-webkit-scrollbar,dialog::-webkit-scrollbar,.sgplace::-webkit-scrollbar{width:8px}
+  .plist::-webkit-scrollbar-thumb,dialog::-webkit-scrollbar-thumb,.sgplace::-webkit-scrollbar-thumb{background:rgba(120,120,128,.35);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+  .plist::-webkit-scrollbar-thumb:hover,dialog::-webkit-scrollbar-thumb:hover{background-color:rgba(120,120,128,.55)}
+  .plist::-webkit-scrollbar-track,dialog::-webkit-scrollbar-track{background:transparent}
+}

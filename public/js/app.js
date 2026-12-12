@@ -351,7 +351,10 @@ function editEvent(id){const e=events.find(x=>x.id===id);if(!e)return;resetForm(
   else{$("#fM").value=e.m;$("#fA").value=e.a;$("#fM2").value=e.m2;$("#fB").value=e.b;$("#fY").value=e.year||toLunar(now.getDate(),now.getMonth()+1,now.getFullYear()).y}
   $("#fT").value=e.time||"";$("#fC").value=e.note||"";$("#fCn").value=e.cn||"";$("#fPh").value=e.ph||"";(e.spots||[]).forEach(addEvSpot);
   $("#fSave").textContent="Cập nhật";$("#fTitle").textContent="Sửa sự kiện";$("#fPend").hidden=true;syncForm()}
-$("#evF").onsubmit=async ev=>{ev.preventDefault();const o=readForm();if(o.err||!o.name)return;
+/* v2.3.9: ô nhập bị điền bằng mã (ví dụ gộp góp ý vào ghi chú) có thể dài hơn giới hạn mà trình duyệt không chặn → báo thay vì để máy chủ cắt bớt */
+function tooLong(form){for(const el of form.querySelectorAll("input[maxlength],textarea[maxlength]")){const m=+el.getAttribute("maxlength");
+  if(m>0&&el.value.length>m){const lb=el.closest("label");alert(`"${lb?lb.childNodes[0].textContent.trim():"Ô nhập"}" dài ${el.value.length} ký tự, tối đa ${m}. Hãy rút gọn rồi lưu lại.`);el.focus();return true}}return false}
+$("#evF").onsubmit=async ev=>{ev.preventDefault();if(tooLong($("#evF")))return;const o=readForm();if(o.err||!o.name)return;
   try{o.spots=readEvSpots();const j=await mutate("events","upsert",o);ed.close();resetForm();
     toast(j.pending?"Đã gửi sự kiện. Quản trị viên sẽ duyệt trước khi hiển thị.":"Đã lưu sự kiện.")}catch(e){alert(e.message)}};
 const openAdd=()=>requireLogin(()=>{resetForm();ed.showModal()},"Hãy đăng nhập để thêm sự kiện. Chưa có tài khoản? Bấm Tạo tài khoản.");
@@ -558,7 +561,7 @@ function placeRow(p,adm){const pv=[...(p.spots||[]).map(s=>s.n),p.note].filter(B
     (canSg?`<div class="sgcta"><div><b>Bạn biết thêm về địa điểm này?</b><span>Góp ý sẽ đính kèm vào địa điểm để quản trị viên cập nhật cho đầy đủ hơn.</span></div><button type="button" class="pill filled blue" data-sg="${esc(p.id)}">💬 Góp ý thêm</button></div>`:"")+
     (p.byName&&adm?byLine(p):"")+ownActs(p,"places")+`</div></details>`}
 /* Danh sách địa điểm nhóm theo 34 tỉnh (đúng thứ tự 1 → 34), tỉnh không có địa điểm thì ẩn */
-function renderPlaces(){const q=nrm($("#pSearch").value.trim()),adm=isAdmin();
+function renderPlaces(){const pvSL=$("#pProvs").scrollLeft;const q=nrm($("#pSearch").value.trim()),adm=isAdmin();
   const txt=p=>[p.name,p.note,provName(p.prov),p.sub,...(p.spots||[]).flatMap(s=>[s.n,s.c])].filter(Boolean).join(" ");
   const byName=(a,b)=>a.name.localeCompare(b.name,"vi",{numeric:true,sensitivity:"base"});
   const M=plA.filter(p=>!q||nrm(txt(p)).includes(q)),groups=new Map();
@@ -567,7 +570,7 @@ function renderPlaces(){const q=nrm($("#pSearch").value.trim()),adm=isAdmin();
   const keys=[...groups.keys()].sort((a,b)=>(a||99)-(b||99));if(provF&&!groups.has(provF))provF=0;
   $("#pCount").textContent=q?`${M.length}/${plA.length}`:plA.length;
   $("#pAdd").textContent=me&&!adm?"+ Gửi địa điểm mới":"+ Thêm địa điểm";
-  $("#pProvs").innerHTML=keys.length>1?`<button type="button" class="pv-chip${provF?"":" on"}" data-prov="0">Tất cả <b>${M.length}</b></button>`+keys.map(k=>`<button type="button" class="pv-chip${provF===k?" on":""}" data-prov="${k}">${k?esc(provName(k)):"Chưa chọn tỉnh"} <b>${groups.get(k).length}</b></button>`).join(""):"";
+  $("#pProvs").innerHTML=keys.length>1?`<button type="button" class="pv-chip${provF?"":" on"}" data-prov="0">Tất cả <b>${M.length}</b></button>`+keys.map(k=>`<button type="button" class="pv-chip${provF===k?" on":""}" data-prov="${k}">${k?esc(provName(k)):"Chưa chọn tỉnh"} <b>${groups.get(k).length}</b></button>`).join(""):"";$("#pProvs").scrollLeft=pvSL;
   $("#pList").innerHTML=M.length?keys.filter(k=>!provF||k===provF).map(k=>{const L=groups.get(k).sort((a,b)=>(a.sub||"").localeCompare(b.sub||"","vi")||byName(a,b));
     const open=!!q||(!!provF&&provF===k)||!pClosed.has(k),subs=k&&PROV[k-1][1];
     let body;if(subs){const bySub=new Map();for(const p of L){const sk=p.sub||"";if(!bySub.has(sk))bySub.set(sk,[]);bySub.get(sk).push(p)}
@@ -575,7 +578,9 @@ function renderPlaces(){const q=nrm($("#pSearch").value.trim()),adm=isAdmin();
     else body=`<div class="plist">${L.map(p=>placeRow(p,adm)).join("")}</div>`;
     return`<section class="pgrp${open?" open":""}"><button type="button" class="pgh" data-pg="${k}" aria-expanded="${open}"><span class="pno">${k||"?"}</span><span class="pgt"><b>${k?esc(provName(k)):"Chưa chọn tỉnh"}</b>${subs?`<small>${esc(subs.join(" · "))}</small>`:""}</span><span class="badge ok">${L.length}</span><span class="chev" aria-hidden="true">›</span></button><div class="pgb">${!k&&adm?'<div class="note sm">Bấm Sửa từng địa điểm để chọn tỉnh cho đúng.</div>':""}${body}</div></section>`}).join("")
     :`<div class="empty">${plA.length?"Không tìm thấy địa điểm phù hợp.":"Chưa có ghi chú địa điểm nào."}</div>`;
-  $$("#pProvs [data-prov]").forEach(b=>b.onclick=()=>{provF=+b.dataset.prov;if(provF)pClosed.delete(provF);renderPlaces()});
+  $$("#pProvs [data-prov]").forEach(b=>b.onclick=()=>{provF=+b.dataset.prov;if(provF)pClosed.delete(provF);renderPlaces();
+    /* v2.3.9: giữ chỗ cuộn của thanh tỉnh, đưa tỉnh vừa chọn ra giữa (trước đây vẽ lại là nhảy về đầu) */
+    const on=document.querySelector("#pProvs .on");if(on)on.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"})});
   $$("#pList [data-pg]").forEach(b=>b.onclick=()=>{const k=+b.dataset.pg;pClosed.has(k)?pClosed.delete(k):pClosed.add(k);savePC();renderPlaces()});
   const allK=keys,allClosed=allK.every(k=>pClosed.has(k));$("#pToggle").hidden=!M.length||!!q;$("#pToggle").textContent=allClosed?"Mở tất cả":"Thu gọn tất cả";
   $("#pToggle").onclick=()=>{if(allClosed)allK.forEach(k=>pClosed.delete(k));else allK.forEach(k=>pClosed.add(k));savePC();renderPlaces()};
@@ -620,7 +625,7 @@ $("#plDup").addEventListener("click",ev=>{const v=ev.target.closest("[data-view-
 function showPlace(id){location.hash="";$("#pSearch").value="";openP.add(id);{const p=places.find(x=>x.id===id);if(p)pClosed.delete(p.prov||0)}renderPlaces();const d=document.querySelector(`details.pd[data-id="${CSS.escape(id)}"]`);if(d){d.open=true;d.scrollIntoView({behavior:"smooth",block:"center"});d.classList.add("flash");setTimeout(()=>d.classList.remove("flash"),1600)}}
 $("#pAdd").onclick=()=>requireLogin(()=>openPlace(null),"Hãy đăng nhập để thêm địa điểm. Chưa có tài khoản? Bấm Tạo tài khoản.");
 $("#pSearch").addEventListener("input",renderPlaces);
-$("#plF").onsubmit=async ev=>{ev.preventDefault();
+$("#plF").onsubmit=async ev=>{ev.preventDefault();if(tooLong($("#plF")))return;
   try{const prov=+$("#plProv").value,sb=document.querySelector("input[name=plSub]:checked");
     if(!prov){alert("Hãy chọn tỉnh / thành phố (1 – 34) để địa điểm được sắp xếp đúng.");$("#plProv").focus();return}
     if(PROV[prov-1][1]&&!sb){alert("Hãy tick chọn khu vực (tỉnh cũ) của địa điểm.");return}
@@ -641,7 +646,7 @@ function addSgSpot(){const d=document.createElement("div");d.className="spot";
 function numSg(){$$("#sgSpots .spot").forEach((d,i)=>d.querySelector(".spot-h b").textContent="Vị trí góp ý "+(i+1));sortBtns($("#sgSpots"))}
 $("#sgSpotAdd").onclick=()=>addSgSpot().querySelector(".sn").focus();
 function openSuggest(id){requireLogin(()=>{const p=places.find(x=>x.id===id);if(!p)return;sgPlace=id;$("#sgP").textContent=p.name;$("#sgPrev").innerHTML=placeBody(p);$("#sgF").reset();$("#sgSpots").innerHTML="";addSgSpot();$("#sgE").textContent="";sg.showModal();$("#sgSpots .sn").focus()},"Hãy đăng nhập để gửi góp ý cho địa điểm.")}
-$("#sgF").onsubmit=async ev=>{ev.preventDefault();const text=$("#sgT").value.trim(),spots=[];
+$("#sgF").onsubmit=async ev=>{ev.preventDefault();if(tooLong($("#sgF")))return;const text=$("#sgT").value.trim(),spots=[];
   for(const d of $$("#sgSpots .spot")){const n=d.querySelector(".sn").value.trim(),c=d.querySelector(".sc").value.trim();let u=d.querySelector(".su").value.trim();
     let k;try{k=readCt(d)}catch(e){$("#sgE").textContent=e.message;return}
     if(!n&&!u&&!c&&!k.ph)continue;if(u&&!/^https?:\/\//i.test(u))u="https://"+u;
@@ -749,3 +754,6 @@ if(typeof document!=="undefined"&&!globalThis.__TEST__){
 
 /* Bộ nhớ trang bị xoá (Safari tự xoá sau 7 ngày không mở web) → khôi phục đăng nhập từ cookie 6 tháng */
 if(!token)api("auth",{op:"resume"},false).then(j=>{if(j&&j.token&&!token)startSession(j)}).catch(()=>{});
+
+/* v2.3.9: lăn chuột dọc trên thanh tỉnh (máy tính) → cuộn ngang */
+$("#pProvs").addEventListener("wheel",e=>{const b=e.currentTarget;if(b.scrollWidth<=b.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;e.preventDefault();b.scrollLeft+=e.deltaY},{passive:false});

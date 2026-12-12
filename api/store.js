@@ -40,7 +40,7 @@ function view(d,u){const admin=u&&u.role==="admin",uid=u&&u.uid;
 module.exports=L.handle(async(req,res)=>{
   if(req.method==="GET"){
     const u=await L.session(req,false);let d=await L.loadData();
-    const keep=d.events.filter(e=>!expired(e));if(keep.length!==d.events.length){d.events=keep;d=await L.saveData(d)}
+    const keep=d.events.filter(e=>!expired(e));if(keep.length!==d.events.length){d.events=keep;try{d=await L.saveData(d)}catch(e){if(!e.conflict)throw e;d=await L.loadData()}}
     const size=Buffer.byteLength(JSON.stringify(d));
     return res.status(200).json({...view(d,u),size,stats:await stats(),me:L.pub(u),nt:u?await L.getNotifs(u.uid):undefined})}
   if(req.method!=="POST")fail(405,"Phương thức không được hỗ trợ.");

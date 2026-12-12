@@ -50,7 +50,11 @@ async function limit(key,max,sec,msg){const k="lich:rl:"+key,n=+(await redis(["G
 function handle(fn){return async(req,res)=>{
   res.setHeader("Cache-Control","no-store");
   if(!configured())return res.status(503).json({error:"Chưa cấu hình máy chủ lưu trữ."});
-  try{return await fn(req,res)}catch(e){
+  try{
+    /* Có người lưu xen vào cùng lúc → chạy lại thao tác với dữ liệu mới nhất (tối đa 5 lần) */
+    for(let i=0;;i++){try{return await fn(req,res)}catch(e){if(!(e&&e.conflict)||i>=4)throw e;await new Promise(r=>setTimeout(r,40+Math.random()*120))}}
+  }catch(e){
+    if(e&&e.conflict)return res.status(409).json({error:"Có người khác đang lưu cùng lúc. Hãy bấm Lưu lại.",code:"busy"});
     if(e instanceof HttpError)return res.status(e.status).json({error:e.message,code:e.code});
     const m=String(e&&e.message||"");console.error(e);
     if(e&&(e.status===401||e.status===403))return res.status(502).json({error:"Khoá kết nối Upstash không hợp lệ hoặc đã hết hạn. Hãy kiểm tra biến môi trường trên Vercel."});
@@ -84,9 +88,24 @@ async function needAdmin(req){const u=await needUser(req);if(u.role!=="admin")fa
 
 /* ===== Dữ liệu dùng chung ===== */
 const DKEY="lich:data";
-async function loadData(){let d;try{d=JSON.parse(await redis(["GET",DKEY]))}catch{}d=d&&typeof d==="object"?d:{};
-  return{events:d.events||[],places:d.places||[],suggestions:d.suggestions||[],v:d.v||0}}
-async function saveData(d){d.v=Date.now();await redis(["SET",DKEY,JSON.stringify({events:d.events,places:d.places,suggestions:d.suggestions,v:d.v})]);return d}
+/* v2.3.9: an toàn khi lưu
+   - Lỗi kết nối Upstash khi đọc KHÔNG còn bị coi là "dữ liệu rỗng" (trước đây có thể ghi đè mất hết dữ liệu).
+   - Khoá lạc quan: mỗi lần lưu kiểm tra phiên bản (lich:data:ver). Nếu có người khác vừa lưu xen vào thì
+     không ghi đè mà đọc lại và làm lại thao tác (xem handle()), nên không mất thay đổi của ai. */
+const VKEY="lich:data:ver";
+class Conflict extends Error{constructor(){super("conflict");this.conflict=true}}
+async function loadData(){const[raw,ver]=await redis(["MGET",DKEY,VKEY]);let d={};
+  if(raw!=null){try{d=JSON.parse(raw)}catch{throw new HttpError(500,"Dữ liệu trên máy chủ bị hỏng, tạm dừng lưu để không mất dữ liệu. Hãy liên hệ quản trị viên.")}}
+  d=d&&typeof d==="object"?d:{};
+  return{events:d.events||[],places:d.places||[],suggestions:d.suggestions||[],v:d.v||0,_ver:ver||"0"}}
+const CAS="if (redis.call('GET',KEYS[2]) or '0')==ARGV[1] then redis.call('SET',KEYS[1],ARGV[2]) redis.call('SET',KEYS[2],ARGV[3]) return 1 end return 0";
+async function saveData(d){d.v=Date.now();const nv=d.v+"-"+Math.random().toString(36).slice(2,8),old=String(d._ver||"0");
+  const body=JSON.stringify({events:d.events,places:d.places,suggestions:d.suggestions,v:d.v});
+  let ok;
+  if(MEM){ok=(memCmd(["GET",VKEY])||"0")===old;if(ok){memCmd(["SET",DKEY,body]);memCmd(["SET",VKEY,nv])}}
+  else ok=+(await redis(["EVAL",CAS,"2",DKEY,VKEY,old,body,nv]))===1;
+  if(!ok)throw new Conflict();
+  d._ver=nv;return d}
 
 /* ===== Thông báo trong app (mỗi người tối đa 50 thông báo) + gửi thông báo đẩy ===== */
 const nkey=uid=>"lich:nt:"+uid;

@@ -1,10 +1,8 @@
 /* Lịch Sự Kiện – giao diện phẳng kiểu iOS (màu hệ thống, thẻ bo góc, không viền/bóng nặng, chế độ tối tự động).
-   Phông chữ: đặt file SVN-Avo vào /assets/fonts/ (xem README). Chưa có thì dùng phông hệ thống (SF Pro trên iPhone). */
-@font-face{font-family:"SVN-Avo";font-weight:400;font-display:swap;src:local("SVN-Avo"),local("SVN-Avo Regular"),url("/assets/fonts/SVN-Avo.woff2") format("woff2"),url("/assets/fonts/SVN-Avo.ttf") format("truetype")}
-/* Chỉ có bản thường: chữ đậm do trình duyệt tự làm đậm (thêm SVN-Avo-Bold.woff2 rồi khai báo lại nếu có) */
+   Phông chữ: dùng phông hệ thống (SF Pro trên iPhone, Segoe UI trên Windows, Roboto trên Android). */
 :root{
   color-scheme:light dark;
-  --font:"SVN-Avo",-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --bg:#f2f2f7;--card:#fff;--card2:#f2f2f7;--text:#000;--mute:rgba(60,60,67,.62);--line:rgba(60,60,67,.14);--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.08);
   --blue:#007aff;--green:#34c759;--red:#ff3b30;--orange:#ff9500;--yellow:#ffcc00;--purple:#af52de;--indigo:#5856d6;--teal:#30b0c7;--pink:#ff2d55;
   --accent:var(--blue);--bad:#ff3b30;--dot:#ff9500;--lunar:#e2620a;--brand:#1f9d55;
